@@ -1,0 +1,14 @@
+[12:21:34.116][INFO ][PerfLogger] Initialized. Clock resolution: 1.0ns
+[12:21:34.117][INFO ][Main] JeLogger example starting
+[12:21:34.142][DEBUG][Main] Finished frame 0
+[12:21:34.173][DEBUG][Main] Finished frame 1
+[12:21:34.204][DEBUG][Main] Finished frame 2
+[12:21:34.235][DEBUG][Main] Finished frame 3
+[12:21:34.266][DEBUG][Main] Finished frame 4
+[12:21:34.266][WARN ][Main] This is a warning with a value: 3.14
+[12:21:34.266][ERROR][Main] This is an error
+[12:21:34.267][INFO ][PerfLogger] === Performance Report over 5 frames ===
+[12:21:34.267][INFO ][PerfLogger] Frame | avg: 29.774ms | min: 24.637ms | max: 31.379ms | samples: 5
+[12:21:34.267][INFO ][PerfLogger] Render | avg: 15.399ms | min: 15.230ms | max: 15.618ms | samples: 5
+[12:21:34.273][INFO ][PerfLogger] Update | avg: 14.359ms | min: 9.193ms | max: 15.950ms | samples: 5
+[12:21:34.273][INFO ][PerfLogger] Shutting down

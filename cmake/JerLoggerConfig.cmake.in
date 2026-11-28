@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+
+# Threads is CMake's handle for the C++ standard library's own threading
+# support (std::thread / std::mutex need -pthread on some Linux toolchains).
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/JerLoggerTargets.cmake")
+check_required_components(JerLogger)
