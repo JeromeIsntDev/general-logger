@@ -36,11 +36,11 @@ It is written in plain standard C++17 and has **no dependencies**, so it works i
 - **Five log levels:** Debug, Info, Warning, Error and Fatal.
 - **printf-style messages**, such as `LOG_INFO("Net", "Ping %d ms", ping)`. The compiler checks that the values match the format.
 - **Three outputs at once:** the console, a log file, and your own function (for an in-game console, say).
-- **Safe for crashes.** The file is flushed after every message, so nothing is lost if the program crashes.
+- **Safe for crashes.** The log file is flushed after every message, so nothing is lost if the program crashes.
 - **Safe for threads.** Any thread can log at any time.
-- **Built-in profiler.** It gives per-frame and per-block timings, slow-frame warnings and a report at the end.
+- **Built-in profiler.** Per-frame and per-block timings, slow-frame warnings and a report at the end.
 - **Your choice of build:** a static library, a shared library (DLL), or header-only with nothing to build.
-- **Works with C++17, 20, 23 and 26** on MSVC (Visual Studio), GCC and Clang.
+- **C++17 or newer**, on MSVC (Visual Studio), GCC and Clang. It asks for C++17 and nothing more, so it never holds your project back.
 
 Everything lives in the `jerlogger` namespace, for example `jerlogger::Logger`. The only names outside it are the `LOG_*` and `PERF_*` macros.
 
@@ -76,8 +76,8 @@ That's it. Write `#include <jerlogger/jerlogger.h>` in your code.
 
 #### Static library or DLL?
 
-- A **static library** (the default) is copied into your `.exe` when it is built. There is nothing extra to ship.
-- A **shared library / DLL** is a separate file (`jerlogger.dll` on Windows, `libjerlogger.so` on Linux) that your program loads when it starts. Use it when several programs or plugins should share one copy of the logger.
+- A **static library** (the default) is copied into your `.exe` when it is built. There is nothing extra to ship. Use it for one self-contained program.
+- A **shared library / DLL** (`jerlogger.dll` on Windows, `libjerlogger.so` on Linux) is a separate file your program loads at start-up. Use it when several programs or plugins should share one copy of the logger.
 
 To build the DLL, set this **before** `add_subdirectory` / `FetchContent_MakeAvailable`:
 
@@ -85,7 +85,7 @@ To build the DLL, set this **before** `add_subdirectory` / `FetchContent_MakeAva
 set(JERLOGGER_BUILD_SHARED ON CACHE BOOL "" FORCE)
 ```
 
-On Windows, the DLL must sit next to your `.exe` when you run it (with MinGW it is called `libjerlogger.dll`).
+You never define the import/export macros yourself; CMake does it for you. On Windows the DLL must sit next to your `.exe` when you run it (with MinGW it is called `libjerlogger.dll`).
 
 ### Option B: CMake, using an installed copy
 
@@ -117,9 +117,9 @@ target_link_libraries(MyGame PRIVATE JerLogger::JerLogger)
 
 4. In every other file, just `#include <jerlogger/jerlogger.h>`.
 
-The `#define` tells that one file to also compile the logger's code. If you put it in two files you get "multiple definition" errors. If you put it in none, you get "undefined reference" errors.
-
-> On Linux, add `-pthread` when compiling without CMake. With CMake you can link `JerLogger::HeaderOnly` instead, which sets this up for you.
+- The `#define` tells that one file to also compile the logger's code. In two files you get "multiple definition" errors; in none you get "undefined reference" errors.
+- Do **not** define `JERLOGGER_SHARED` here — that macro belongs to the compiled library only.
+- With CMake, link `JerLogger::HeaderOnly` instead of `JerLogger::JerLogger`; it adds the include folder and `-pthread` for you.
 
 ---
 
@@ -355,7 +355,7 @@ if (!LoadCoreAssets()) {
 }
 ```
 
-`LOG_FATAL` writes the message, saves the log file and **ends the program** with exit code `EXIT_FAILURE`. Use it only when continuing makes no sense. If the program can carry on, use `LOG_ERROR` instead.
+`LOG_FATAL` writes the message, saves the log file and **ends the program** with exit code `EXIT_FAILURE`. The exit is immediate, so static destructors do not run. Use it only when continuing makes no sense; if the program can carry on, use `LOG_ERROR` instead.
 
 ---
 
@@ -408,13 +408,12 @@ if (!LoadCoreAssets()) {
 
 | Option | Default | Meaning |
 |---|---|---|
-| `JERLOGGER_BUILD_SHARED` | `OFF` (follows `BUILD_SHARED_LIBS`) | Build a DLL / shared library instead of a static library |
-| `JERLOGGER_CXX_STANDARD` | your project's standard, else `17` | `17`, `20`, `23` or `26` (23 needs CMake 3.20+, 26 needs 3.25+) |
+| `JERLOGGER_BUILD_SHARED` | follows `BUILD_SHARED_LIBS`, else `OFF` | Build a DLL / shared library instead of a static library |
 | `JERLOGGER_BUILD_EXAMPLES` | `ON` only when built on its own | Build `examples/basic.cpp` |
 | `JERLOGGER_BUILD_TESTS` | `ON` only when built on its own | Build the tests, run them with `ctest` |
 | `JERLOGGER_INSTALL` | `ON` only when built on its own | Enable `cmake --install` and `find_package` |
 
-Your own project only needs to compile with **C++17 or newer**.
+Your own project only needs to compile with **C++17 or newer**. JerLogger asks for C++17 at most, so a C++20, 23 or 26 project can use it unchanged.
 
 ---
 
@@ -425,7 +424,7 @@ Your own project only needs to compile with **C++17 or newer**.
 | Nothing is logged | `Init()` was not called, or the level is below the minimum. Call `Init()` first. |
 | `ScopedPerfTimer` always reads 0 | It was written as `jerlogger::ScopedPerfTimer("x");` without a variable name. Write `jerlogger::ScopedPerfTimer t("x");` or use `PERF_SCOPE("x");`. |
 | Garbage or a crash with `%s` | A `std::string` was passed. Use `name.c_str()`. |
-| The perf report is missing from the log | `Logger::Shutdown()` was called before `PerfLogger::Shutdown()`. Shut the profiler down first. |
+| The perf report is missing from the log | `Logger::Shutdown()` ran before `PerfLogger::Shutdown()`. Shut the profiler down first. |
 | "multiple definition" errors (header-only) | `JERLOGGER_IMPLEMENTATION` is defined in more than one `.cpp`. Keep it in exactly one. |
 | "undefined reference to jerlogger::Logger" | Header-only: no `.cpp` defines `JERLOGGER_IMPLEMENTATION`. CMake: `target_link_libraries(... JerLogger::JerLogger)` is missing. |
 | The program won't start on Windows (DLL build) | `jerlogger.dll` is not next to the `.exe`. Copy it there. |
@@ -442,7 +441,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Add `-DJERLOGGER_BUILD_SHARED=ON` to build the DLL, or `-DJERLOGGER_CXX_STANDARD=20` (or 23, 26) to pick a standard. The example program ends up in `build/bin/`.
+Add `-DJERLOGGER_BUILD_SHARED=ON` to build the DLL instead of a static library. The example program ends up in `build/bin/`.
 
 ### Folder layout
 

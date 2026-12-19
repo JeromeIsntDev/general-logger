@@ -111,17 +111,15 @@ namespace jerlogger
         {
             if (consoleOutput.load(std::memory_order_relaxed)) {
                 std::FILE* stream = level >= LogLevel::Error ? stderr : stdout;
-                if (colorOutput.load(std::memory_order_relaxed)) {
-                    std::fprintf(stream, "%s%s%s\n", detail::kLevelColors[detail::Index(level)],
-                                 entry.c_str(), detail::kColorReset);
-                } else {
-                    std::fprintf(stream, "%s\n", entry.c_str());
-                }
+                const bool color  = colorOutput.load(std::memory_order_relaxed);
+                std::fprintf(stream, "%s%s%s\n", color ? detail::kLevelColors[detail::Index(level)] : "",
+                             entry.c_str(), color ? detail::kColorReset : "");
                 if (level >= LogLevel::Warning) std::fflush(stream);
             }
             if (file.is_open()) file << entry << std::endl;
             if (output) output(entry);
         }
+
     };
 
     Logger& Logger::Get() noexcept
@@ -140,21 +138,19 @@ namespace jerlogger
     {
         std::lock_guard lock(m_impl->mutex);
         m_impl->minLevel.store(static_cast<int>(minimumLevel));
-        if (m_impl->file.is_open()) m_impl->file.close();
-        m_impl->filePath.clear();
+        m_impl->file.close();        // no-op when nothing is open
+        m_impl->filePath.assign(logFilePath.data(), logFilePath.size());
 
         bool ok = true;
-        if (!logFilePath.empty()) {
-            m_impl->filePath = std::string(logFilePath);
+        if (!m_impl->filePath.empty()) {
             m_impl->file.open(m_impl->filePath, std::ios::out | std::ios::trunc);
-            if (!m_impl->file.is_open()) {
-                ok = false;
+            ok = m_impl->file.is_open();
+            if (!ok) {
                 std::fprintf(stderr, "[Logger] Could not open log file: %s\n",
                              m_impl->filePath.c_str());
                 m_impl->filePath.clear();
             }
         }
-
         m_impl->initialized.store(true);
         return ok;
     }
@@ -164,7 +160,7 @@ namespace jerlogger
         if (m_impl->fatalOccurred.load()) return;
 
         std::lock_guard lock(m_impl->mutex);
-        if (m_impl->file.is_open()) m_impl->file.close();
+        m_impl->file.close();
         m_impl->filePath.clear();
         m_impl->initialized.store(false);
     }
@@ -189,7 +185,7 @@ namespace jerlogger
 
     void Logger::Log(LogLevel level, std::string_view system, std::string_view message)
     {
-        if (level == LogLevel::Fatal) HandleFatal(system, message);
+        if (level == LogLevel::Fatal) return HandleFatal(system, message);   // never returns
         if (!IsEnabled(level)) return;
 
         const std::string entry = detail::BuildEntry(level, system, message);
